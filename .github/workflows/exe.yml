@@ -6,17 +6,25 @@ on:
 jobs:
   windows:
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: JuegoSimulacion
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m pip install pygame pyinstaller
-      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name JuegoAviones --add-data "assets;assets" main.py
+      - name: Compilar
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Depth 2 | Select-Object -ExpandProperty FullName
+          $main = Get-ChildItem -Recurse -Filter main.py |
+                  Where-Object { Test-Path (Join-Path $_.DirectoryName "assets") } |
+                  Select-Object -First 1
+          if (-not $main) { throw "No encontre main.py junto a una carpeta assets" }
+          Write-Host "Usando: $($main.DirectoryName)"
+          Set-Location $main.DirectoryName
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name JuegoAviones --add-data "assets;assets" main.py
+          Copy-Item "dist/JuegoAviones.exe" "$env:GITHUB_WORKSPACE/JuegoAviones.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: JuegoAviones-windows
-          path: JuegoSimulacion/dist/JuegoAviones.exe
+          path: JuegoAviones.exe
